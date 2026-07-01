@@ -1,502 +1,843 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Charts Summary Dashboard</title>
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<style>
-  :root {
-    --bg:       #0b0e14;
-    --surface:  #131720;
-    --surface2: #181e2b;
-    --border:   #1e2535;
-    --text:     #c9d1e0;
-    --muted:    #4a5568;
-    --bull:     #26a65b;
-    --bull-dim: #1a3d2b;
-    --sbull:    #00e676;
-    --bear:     #e53935;
-    --bear-dim: #3d1a1a;
-    --sbear:    #ff1744;
-    --neu:      #455a7a;
-    --accent:   #3d7eff;
-    --ema24:    #f0b429;
-    --ema52:    #a78bfa;
-    --ema104:   #38bdf8;
-    --dif:      #00e676;
-    --dea:      #ff6b6b;
-    --mono:     "JetBrains Mono","Fira Code","Consolas",monospace;
-    --ui:       "Inter",system-ui,sans-serif;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--bg);color:var(--text);font-family:var(--ui);min-height:100vh;padding:20px 16px}
-
-  /* header */
-  header{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
-  .logo{font-family:var(--mono);font-size:1rem;color:var(--accent);letter-spacing:.06em;white-space:nowrap}
-  .logo span{color:var(--muted)}
-  .search-wrap{display:flex;gap:8px;flex:1;max-width:320px}
-  #symbolInput{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);
-    padding:7px 11px;border-radius:6px;font-family:var(--mono);font-size:.85rem;outline:none;transition:border-color .2s}
-  #symbolInput:focus{border-color:var(--accent)}
-  button{background:var(--accent);color:#fff;border:none;padding:7px 14px;border-radius:6px;
-    cursor:pointer;font-size:.8rem;font-weight:600;letter-spacing:.04em;transition:opacity .2s}
-  button:hover{opacity:.85}
-  .refresh-info{font-size:.72rem;color:var(--muted);margin-left:auto;white-space:nowrap}
-  #countdown{color:var(--accent);font-family:var(--mono)}
-
-  /* overall card */
-  #overallCard{background:var(--surface);border:1px solid var(--border);border-radius:10px;
-    padding:14px 20px;margin-bottom:18px;display:none;align-items:center;gap:18px;flex-wrap:wrap}
-  .ol{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
-  .ov{font-family:var(--mono);font-size:1.2rem;font-weight:700}
-  .bias-pill{display:inline-block;padding:4px 14px;border-radius:14px;font-size:.78rem;font-weight:700;border:1px solid}
-
-  /* summary table */
-  .table-wrap{overflow-x:auto;margin-bottom:20px}
-  table{width:100%;border-collapse:collapse;font-size:.82rem}
-  thead th{background:var(--surface);border-bottom:1px solid var(--border);padding:9px 12px;
-    text-align:left;font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
-  tbody tr{border-bottom:1px solid var(--border);cursor:pointer;transition:background .15s}
-  tbody tr:hover,tbody tr.active{background:#161b26}
-  tbody tr.active td:first-child{border-left:2px solid var(--accent)}
-  td{padding:10px 12px;white-space:nowrap}
-  .tf-cell{font-family:var(--mono);font-weight:700;color:var(--accent);font-size:.88rem}
-  .arrow{font-size:1rem;font-weight:700}
-  .rsi-val{font-family:var(--mono)}
-  .mz{font-family:var(--mono);font-size:.76rem;padding:2px 7px;border-radius:4px;border:1px solid transparent}
-  .detail{font-size:.68rem;color:var(--muted);font-family:var(--mono);margin-top:1px}
-  .bull{color:var(--bull)} .sbull{color:var(--sbull)} .bear{color:var(--bear)} .sbear{color:var(--sbear)} .neu{color:var(--muted)}
-  .bg-bull{background:var(--bull-dim);border-color:var(--bull)!important}
-  .bg-sbull{background:#00e67618;border-color:var(--sbull)!important}
-  .bg-bear{background:var(--bear-dim);border-color:var(--bear)!important}
-  .bg-sbear{background:#ff174418;border-color:var(--sbear)!important}
-  .bg-neu{background:#1e2535;border-color:var(--muted)!important}
-  .error-badge{background:var(--bear-dim);border:1px solid var(--bear);color:var(--bear);
-    padding:2px 8px;border-radius:4px;font-size:.72rem;font-family:var(--mono)}
-
-  /* TF tabs */
-  .tabs{display:flex;gap:4px;margin-bottom:0;flex-wrap:wrap}
-  .tab{padding:7px 16px;border-radius:6px 6px 0 0;font-family:var(--mono);font-size:.8rem;font-weight:600;
-    cursor:pointer;color:var(--muted);background:var(--surface);border:1px solid var(--border);
-    border-bottom:none;transition:color .2s,background .2s;user-select:none}
-  .tab:hover{color:var(--text)}
-  .tab.active{color:var(--accent);background:var(--surface2);border-color:var(--accent);border-bottom-color:var(--surface2)}
-
-  /* chart panel */
-  #chartPanel{background:var(--surface2);border:1px solid var(--border);border-radius:0 6px 6px 6px;
-    padding:16px;display:none}
-  .chart-header{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-  .chart-title{font-family:var(--mono);font-size:.85rem;color:var(--text);font-weight:700}
-  .legend{display:flex;gap:14px;flex-wrap:wrap}
-  .leg-item{display:flex;align-items:center;gap:5px;font-size:.72rem;font-family:var(--mono);color:var(--muted)}
-  .leg-dot{width:10px;height:3px;border-radius:2px}
-
-  /* Split layout targets */
-  #priceChartDiv{width:100%;height:380px;border-radius:6px 6px 0 0;overflow:hidden;}
-  #macdChartDiv {width:100%;height:180px;border-radius:0 0 6px 6px;overflow:hidden;border-top:1px solid var(--border); display:block;}
-
-  .macd-legend{display:flex;gap:14px;margin-top:12px;margin-bottom:8px;flex-wrap:wrap}
-  .chart-loading{text-align:center;padding:60px;color:var(--muted);font-family:var(--mono);font-size:.85rem}
-  .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);
-    border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
-  @keyframes spin{to{transform:rotate(360deg)}}
-
-  #status{text-align:center;padding:40px;color:var(--muted);font-family:var(--mono);font-size:.85rem}
-</style>
-</head>
-<body>
-
-<header>
-  <div class="logo">Charts<span>/</span>SUMMARY</div>
-  <div class="search-wrap">
-    <input id="symbolInput" type="text" value="BTC-USD" placeholder="AAPL, BTC-USD, EURUSD=X"/>
-    <button onclick="load()">Analyze</button>
-  </div>
-  <div class="refresh-info">Refresh in <span id="countdown">60</span>s</div>
-</header>
-
-<div id="overallCard">
-  <div><div class="ol">Symbol</div><div class="ov" id="oSymbol">—</div></div>
-  <div><div class="ol">Overall Confluence</div><span class="bias-pill" id="oBias">—</span></div>
-  <div><div class="ol">Score</div><div class="ov" style="font-size:.9rem;color:var(--muted)" id="oScore">—</div></div>
-</div>
-
-<div id="status"><span class="spinner"></span>Loading…</div>
-<div class="table-wrap" id="tableWrap" style="display:none">
-  <table id="mainTable">
-    <thead>
-      <tr>
-        <th>TF</th><th>Bias</th><th>Trend (EMA)</th><th>Mom</th>
-        <th>RSI</th><th>MACD Zone</th><th>EMA 24 / 52 / 104</th>
-      </tr>
-    </thead>
-    <tbody id="tableBody"></tbody>
-  </table>
-</div>
-
-<div id="chartSection" style="display:none">
-  <div class="tabs" id="tabBar"></div>
-  <div id="chartPanel">
-    <div class="chart-header">
-      <div class="chart-title" id="chartTitle">—</div>
-            <button onclick="toggleSettings()" style="margin-left:auto">⚙ MACD Settings</button>
-            <div id="macdSettings" style="display:none;background:var(--surface);border:1px solid var(--border);
-        border-radius:6px;padding:12px;margin-bottom:12px;font-family:var(--mono);font-size:.78rem">
-        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
-  <label>DIF Line <input id="cDif" type="color" value="#00e676"></label>
-  <label>DEA Line <input id="cDea" type="color" value="#ff6b6b"></label>
-</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-          <label>Fast <input id="mFast" type="number" value="12" style="width:50px"></label>
-          <label>Slow <input id="mSlow" type="number" value="26" style="width:50px"></label>
-          <label>Signal <input id="mSig" type="number" value="9" style="width:50px"></label>
-        </div>
-        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
-          <label>Up Rising <input id="cUpRise" type="color" value="#00e676"></label>
-          <label>Up Falling <input id="cUpFall" type="color" value="#1a7a44"></label>
-          <label>Down Falling <input id="cDnFall" type="color" value="#ff1744"></label>
-          <label>Down Rising <input id="cDnRise" type="color" value="#7a1a1a"></label>
-        </div>
-        <button onclick="applySettings()">Apply</button>
-      </div>
-      <div class="legend">
-        <div class="leg-item"><div class="leg-dot" style="background:var(--ema24)"></div>EMA 24</div>
-        <div class="leg-item"><div class="leg-dot" style="background:var(--ema52)"></div>EMA 52</div>
-        <div class="leg-item"><div class="leg-dot" style="background:var(--ema104)"></div>EMA 104</div>
-      </div>
-    </div>
-    <div style="font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px">
-      <span>O:<span id="cv-o" style="color:var(--text)">—</span></span>
-      <span>H:<span id="cv-h" style="color:var(--sbull)">—</span></span>
-      <span>L:<span id="cv-l" style="color:var(--sbear)">—</span></span>
-      <span>C:<span id="cv-c" style="color:var(--text)">—</span></span>
-      <span style="margin-left:8px">EMA24:<span id="cv-e24" style="color:var(--ema24)">—</span></span>
-      <span>EMA52:<span id="cv-e52" style="color:var(--ema52)">—</span></span>
-      <span>EMA104:<span id="cv-e104" style="color:var(--ema104)">—</span></span>
-    </div>
-    
-    <div id="priceChartDiv"></div>
-    
-    <div class="macd-legend" style="gap:16px">
-      <div class="leg-item">DIF:<span id="cv-dif" style="color:var(--dif);margin-left:4px">—</span></div>
-      <div class="leg-item">DEA:<span id="cv-dea" style="color:var(--dea);margin-left:4px">—</span></div>
-      <div class="leg-item">Hist:<span id="cv-hist" style="color:var(--text);margin-left:4px">—</span></div>
-    </div>
-    <div id="macdChartDiv"></div>
-  </div>
-</div>
-
-<script>
-const TF_ORDER = ["15m","30m","1H","4H","1D","1W"];
-let currentSymbol = "BTC-USD";
-let currentTF     = "1H";
-let countdownVal  = 60;
-let timer;
-let priceChart, macdChart;
-let summaryData = null;
-
-// ── colour helpers ────────────────────────────────────────────────────────────
-const sideColor = { bull:"var(--bull)", bear:"var(--bear)", neutral:"var(--muted)" };
-const sideBg    = { bull:"var(--bull-dim)", bear:"var(--bear-dim)", neutral:"#1e2535" };
-function arrowClass(s){ return s===1?"sbull":s===-1?"sbear":"neu" }
-function arrowChar(s) { return s===1?"↑":s===-1?"↓":"→" }
-function biasCls(side){
-  const m={bull:"bg-bull",bear:"bg-bear",neutral:"bg-neu"}; return m[side]||"bg-neu";
-}
-
-// ── render summary table ──────────────────────────────────────────────────────
-function renderTable(data) {
-  summaryData = data;
-  const tbody = document.getElementById("tableBody");
-  tbody.innerHTML = "";
-
-  TF_ORDER.forEach(tf => {
-    const d = data.timeframes[tf];
-    const tr = document.createElement("tr");
-    tr.dataset.tf = tf;
-    tr.onclick = () => switchTab(tf);
-
-    if (!d) {
-      tr.innerHTML = `<td class="tf-cell">${tf}</td><td colspan="6"><span class="error-badge">No data</span></td>`;
-      tbody.appendChild(tr); return;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Charts Summary Dashboard</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131720;
+      --surface2: #181e2b;
+      --border: #1e2535;
+      --text: #c9d1e0;
+      --muted: #4a5568;
+      --bull: #26a65b;
+      --bull-dim: #1a3d2b;
+      --sbull: #00e676;
+      --bear: #e53935;
+      --bear-dim: #3d1a1a;
+      --sbear: #ff1744;
+      --neu: #455a7a;
+      --accent: #3d7eff;
+      --ema24: #f0b429;
+      --ema52: #a78bfa;
+      --ema104: #38bdf8;
+      --dif: #00e676;
+      --dea: #ff6b6b;
+      --mono: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+      --ui: "Inter", system-ui, sans-serif;
     }
 
-    const biasC = biasCls(d.bias_side);
-    const biasCol = d.bias_side==="bull"
-      ? (d.score>=2?"color:var(--sbull)":"color:var(--bull)")
-      : d.bias_side==="bear"
-      ? (d.score<=-2?"color:var(--sbear)":"color:var(--bear)")
-      : "color:var(--muted)";
-    const rsiCol = d.rsi>=70?"var(--bear)":d.rsi<=30?"var(--sbull)":"var(--text)";
-    const mzBg   = d.macd_side==="bull"?"bg-sbull":d.macd_side==="bear"?"bg-sbear":"bg-neu";
-    const mzCol  = d.macd_side==="bull"?"var(--sbull)":d.macd_side==="bear"?"var(--sbear)":"var(--muted)";
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
 
-    tr.innerHTML = `
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--ui);
+      min-height: 100vh;
+      padding: 20px 16px
+    }
+
+    /* header */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: .06em;
+      white-space: nowrap
+    }
+
+    .logo span {
+      color: var(--muted)
+    }
+
+    .search-wrap {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      max-width: 320px
+    }
+
+    #symbolInput {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: .85rem;
+      outline: none;
+      transition: border-color .2s
+    }
+
+    #symbolInput:focus {
+      border-color: var(--accent)
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .8rem;
+      font-weight: 600;
+      letter-spacing: .04em;
+      transition: opacity .2s
+    }
+
+    button:hover {
+      opacity: .85
+    }
+
+    .refresh-info {
+      font-size: .72rem;
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap
+    }
+
+    #countdown {
+      color: var(--accent);
+      font-family: var(--mono)
+    }
+
+    /* overall card */
+    #overallCard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 20px;
+      margin-bottom: 18px;
+      display: none;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap
+    }
+
+    .ol {
+      font-size: .68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .1em
+    }
+
+    .ov {
+      font-family: var(--mono);
+      font-size: 1.2rem;
+      font-weight: 700
+    }
+
+    .bias-pill {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 14px;
+      font-size: .78rem;
+      font-weight: 700;
+      border: 1px solid
+    }
+
+    /* summary table */
+    .table-wrap {
+      overflow-x: auto;
+      margin-bottom: 20px
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem
+    }
+
+    thead th {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+      font-size: .68rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      white-space: nowrap
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background .15s
+    }
+
+    tbody tr:hover,
+    tbody tr.active {
+      background: #161b26
+    }
+
+    tbody tr.active td:first-child {
+      border-left: 2px solid var(--accent)
+    }
+
+    td {
+      padding: 10px 12px;
+      white-space: nowrap
+    }
+
+    .tf-cell {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--accent);
+      font-size: .88rem
+    }
+
+    .arrow {
+      font-size: 1rem;
+      font-weight: 700
+    }
+
+    .rsi-val {
+      font-family: var(--mono)
+    }
+
+    .mz {
+      font-family: var(--mono);
+      font-size: .76rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid transparent
+    }
+
+    .detail {
+      font-size: .68rem;
+      color: var(--muted);
+      font-family: var(--mono);
+      margin-top: 1px
+    }
+
+    .bull {
+      color: var(--bull)
+    }
+
+    .sbull {
+      color: var(--sbull)
+    }
+
+    .bear {
+      color: var(--bear)
+    }
+
+    .sbear {
+      color: var(--sbear)
+    }
+
+    .neu {
+      color: var(--muted)
+    }
+
+    .bg-bull {
+      background: var(--bull-dim);
+      border-color: var(--bull) !important
+    }
+
+    .bg-sbull {
+      background: #00e67618;
+      border-color: var(--sbull) !important
+    }
+
+    .bg-bear {
+      background: var(--bear-dim);
+      border-color: var(--bear) !important
+    }
+
+    .bg-sbear {
+      background: #ff174418;
+      border-color: var(--sbear) !important
+    }
+
+    .bg-neu {
+      background: #1e2535;
+      border-color: var(--muted) !important
+    }
+
+    .error-badge {
+      background: var(--bear-dim);
+      border: 1px solid var(--bear);
+      color: var(--bear);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: .72rem;
+      font-family: var(--mono)
+    }
+
+    /* TF tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 0;
+      flex-wrap: wrap
+    }
+
+    .tab {
+      padding: 7px 16px;
+      border-radius: 6px 6px 0 0;
+      font-family: var(--mono);
+      font-size: .8rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      transition: color .2s, background .2s;
+      user-select: none
+    }
+
+    .tab:hover {
+      color: var(--text)
+    }
+
+    .tab.active {
+      color: var(--accent);
+      background: var(--surface2);
+      border-color: var(--accent);
+      border-bottom-color: var(--surface2)
+    }
+
+    /* chart panel */
+    #chartPanel {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 0 6px 6px 6px;
+      padding: 16px;
+      display: none
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap
+    }
+
+    .chart-title {
+      font-family: var(--mono);
+      font-size: .85rem;
+      color: var(--text);
+      font-weight: 700
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap
+    }
+
+    .leg-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: .72rem;
+      font-family: var(--mono);
+      color: var(--muted)
+    }
+
+    .leg-dot {
+      width: 10px;
+      height: 3px;
+      border-radius: 2px
+    }
+
+    /* Split layout targets */
+    #priceChartDiv {
+      width: 100%;
+      height: 380px;
+      border-radius: 6px 6px 0 0;
+      overflow: hidden;
+    }
+
+    #macdChartDiv {
+      width: 100%;
+      height: 180px;
+      border-radius: 0 0 6px 6px;
+      overflow: hidden;
+      border-top: 1px solid var(--border);
+      display: block;
+    }
+
+    .macd-legend {
+      display: flex;
+      gap: 14px;
+      margin-top: 12px;
+      margin-bottom: 8px;
+      flex-wrap: wrap
+    }
+
+    .chart-loading {
+      text-align: center;
+      padding: 60px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: .85rem
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    #status {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: .85rem
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">Charts<span>/</span>SUMMARY</div>
+    <div class="search-wrap">
+      <input id="symbolInput" type="text" value="BTC-USD" placeholder="AAPL, BTC-USD, EURUSD=X" />
+      <button onclick="load()">Analyze</button>
+    </div>
+    <div class="refresh-info">Refresh in <span id="countdown">60</span>s</div>
+  </header>
+
+  <div id="overallCard">
+    <div>
+      <div class="ol">Symbol</div>
+      <div class="ov" id="oSymbol">—</div>
+    </div>
+    <div>
+      <div class="ol">Overall Confluence</div><span class="bias-pill" id="oBias">—</span>
+    </div>
+    <div>
+      <div class="ol">Score</div>
+      <div class="ov" style="font-size:.9rem;color:var(--muted)" id="oScore">—</div>
+    </div>
+  </div>
+
+  <div id="status"><span class="spinner"></span>Loading…</div>
+  <div class="table-wrap" id="tableWrap" style="display:none">
+    <table id="mainTable">
+      <thead>
+        <tr>
+          <th>TF</th>
+          <th>Bias</th>
+          <th>Trend (EMA)</th>
+          <th>Mom</th>
+          <th>RSI</th>
+          <th>MACD Zone</th>
+          <th>EMA 24 / 52 / 104</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <div id="chartSection" style="display:none">
+    <div class="tabs" id="tabBar"></div>
+    <div id="chartPanel">
+      <div class="chart-header">
+        <div class="chart-title" id="chartTitle">—</div>
+        <button onclick="toggleSettings()" style="margin-left:auto">⚙ MACD Settings</button>
+        <div id="macdSettings" style="display:none;background:var(--surface);border:1px solid var(--border);
+        border-radius:6px;padding:12px;margin-bottom:12px;font-family:var(--mono);font-size:.78rem">
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+            <label>DIF Line <input id="cDif" type="color" value="#00e676"></label>
+            <label>DEA Line <input id="cDea" type="color" value="#ff6b6b"></label>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+            <label>Fast <input id="mFast" type="number" value="12" style="width:50px"></label>
+            <label>Slow <input id="mSlow" type="number" value="26" style="width:50px"></label>
+            <label>Signal <input id="mSig" type="number" value="9" style="width:50px"></label>
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+            <label>Up Rising <input id="cUpRise" type="color" value="#00e676"></label>
+            <label>Up Falling <input id="cUpFall" type="color" value="#1a7a44"></label>
+            <label>Down Falling <input id="cDnFall" type="color" value="#ff1744"></label>
+            <label>Down Rising <input id="cDnRise" type="color" value="#7a1a1a"></label>
+          </div>
+          <button onclick="applySettings()">Apply</button>
+        </div>
+        <div class="legend">
+          <div class="leg-item">
+            <div class="leg-dot" style="background:var(--ema24)"></div>EMA 24
+          </div>
+          <div class="leg-item">
+            <div class="leg-dot" style="background:var(--ema52)"></div>EMA 52
+          </div>
+          <div class="leg-item">
+            <div class="leg-dot" style="background:var(--ema104)"></div>EMA 104
+          </div>
+        </div>
+      </div>
+      <div
+        style="font-family:var(--mono);font-size:.72rem;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px">
+        <span>O:<span id="cv-o" style="color:var(--text)">—</span></span>
+        <span>H:<span id="cv-h" style="color:var(--sbull)">—</span></span>
+        <span>L:<span id="cv-l" style="color:var(--sbear)">—</span></span>
+        <span>C:<span id="cv-c" style="color:var(--text)">—</span></span>
+        <span style="margin-left:8px">EMA24:<span id="cv-e24" style="color:var(--ema24)">—</span></span>
+        <span>EMA52:<span id="cv-e52" style="color:var(--ema52)">—</span></span>
+        <span>EMA104:<span id="cv-e104" style="color:var(--ema104)">—</span></span>
+      </div>
+
+      <div id="priceChartDiv"></div>
+
+      <div class="macd-legend" style="gap:16px">
+        <div class="leg-item">DIF:<span id="cv-dif" style="color:var(--dif);margin-left:4px">—</span></div>
+        <div class="leg-item">DEA:<span id="cv-dea" style="color:var(--dea);margin-left:4px">—</span></div>
+        <div class="leg-item">Hist:<span id="cv-hist" style="color:var(--text);margin-left:4px">—</span></div>
+      </div>
+      <div id="macdChartDiv"></div>
+    </div>
+  </div>
+
+  <script>
+    const TF_ORDER = ["15m", "30m", "1H", "4H", "1D", "1W"];
+    let currentSymbol = "BTC-USD";
+    let currentTF = "1H";
+    let countdownVal = 60;
+    let timer;
+    let priceChart, macdChart;
+    let summaryData = null;
+
+    // ── colour helpers ────────────────────────────────────────────────────────────
+    const sideColor = { bull: "var(--bull)", bear: "var(--bear)", neutral: "var(--muted)" };
+    const sideBg = { bull: "var(--bull-dim)", bear: "var(--bear-dim)", neutral: "#1e2535" };
+    function arrowClass(s) { return s === 1 ? "sbull" : s === -1 ? "sbear" : "neu" }
+    function arrowChar(s) { return s === 1 ? "↑" : s === -1 ? "↓" : "→" }
+    function biasCls(side) {
+      const m = { bull: "bg-bull", bear: "bg-bear", neutral: "bg-neu" }; return m[side] || "bg-neu";
+    }
+
+    // ── render summary table ──────────────────────────────────────────────────────
+    function renderTable(data) {
+      summaryData = data;
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+
+      TF_ORDER.forEach(tf => {
+        const d = data.timeframes[tf];
+        const tr = document.createElement("tr");
+        tr.dataset.tf = tf;
+        tr.onclick = () => switchTab(tf);
+
+        if (!d) {
+          tr.innerHTML = `<td class="tf-cell">${tf}</td><td colspan="6"><span class="error-badge">No data</span></td>`;
+          tbody.appendChild(tr); return;
+        }
+
+        const biasC = biasCls(d.bias_side);
+        const biasCol = d.bias_side === "bull"
+          ? (d.score >= 2 ? "color:var(--sbull)" : "color:var(--bull)")
+          : d.bias_side === "bear"
+            ? (d.score <= -2 ? "color:var(--sbear)" : "color:var(--bear)")
+            : "color:var(--muted)";
+        const rsiCol = d.rsi >= 70 ? "var(--bear)" : d.rsi <= 30 ? "var(--sbull)" : "var(--text)";
+        const mzBg = d.macd_side === "bull" ? "bg-sbull" : d.macd_side === "bear" ? "bg-sbear" : "bg-neu";
+        const mzCol = d.macd_side === "bull" ? "var(--sbull)" : d.macd_side === "bear" ? "var(--sbear)" : "var(--muted)";
+
+        tr.innerHTML = `
       <td class="tf-cell">${tf}</td>
       <td><span class="bias-pill ${biasC}" style="${biasCol};border-color:currentColor">${d.bias}</span></td>
       <td>
         <span class="arrow ${arrowClass(d.trend)}">${arrowChar(d.trend)}</span>
-        <div class="detail">${d.trend===1?"Stacked ▲":d.trend===-1?"Stacked ▼":"Mixed"}</div>
+        <div class="detail">${d.trend === 1 ? "Stacked ▲" : d.trend === -1 ? "Stacked ▼" : "Mixed"}</div>
       </td>
       <td><span class="arrow ${arrowClass(d.mom)}">${arrowChar(d.mom)}</span></td>
       <td class="rsi-val" style="color:${rsiCol}">${d.rsi}</td>
       <td><span class="mz ${mzBg}" style="color:${mzCol}">${d.macd_zone}</span>
-          <div class="detail">DIF ${d.dif>=0?"+":""}${d.dif} / DEA ${d.dea>=0?"+":""}${d.dea}</div></td>
+          <div class="detail">DIF ${d.dif >= 0 ? "+" : ""}${d.dif} / DEA ${d.dea >= 0 ? "+" : ""}${d.dea}</div></td>
       <td class="detail" style="font-size:.72rem">${d.ema_fast} / ${d.ema_mid} / ${d.ema_slow}</td>`;
-    tbody.appendChild(tr);
-  });
+        tbody.appendChild(tr);
+      });
 
-  // overall
-  document.getElementById("oSymbol").textContent = data.symbol;
-  const ob = document.getElementById("oBias");
-  ob.textContent  = data.overall_bias;
-  ob.style.color  = sideColor[data.overall_side]||"var(--muted)";
-  ob.style.background = sideBg[data.overall_side]||"#1e2535";
-  ob.style.borderColor = sideColor[data.overall_side]||"var(--muted)";
-  document.getElementById("oScore").textContent = `${data.overall_score} / ${data.overall_max}`;
-  document.getElementById("overallCard").style.display = "flex";
+      // overall
+      document.getElementById("oSymbol").textContent = data.symbol;
+      const ob = document.getElementById("oBias");
+      ob.textContent = data.overall_bias;
+      ob.style.color = sideColor[data.overall_side] || "var(--muted)";
+      ob.style.background = sideBg[data.overall_side] || "#1e2535";
+      ob.style.borderColor = sideColor[data.overall_side] || "var(--muted)";
+      document.getElementById("oScore").textContent = `${data.overall_score} / ${data.overall_max}`;
+      document.getElementById("overallCard").style.display = "flex";
 
-  document.getElementById("status").style.display   = "none";
-  document.getElementById("tableWrap").style.display = "block";
+      document.getElementById("status").style.display = "none";
+      document.getElementById("tableWrap").style.display = "block";
 
-  buildTabs();
-  document.getElementById("chartSection").style.display = "block";
-  switchTab(currentTF);
-}
+      buildTabs();
+      document.getElementById("chartSection").style.display = "block";
+      switchTab(currentTF);
+    }
 
-// ── tabs ─────────────────────────────────────────────────────────────────────
-function buildTabs() {
-  const bar = document.getElementById("tabBar");
-  bar.innerHTML = "";
-  TF_ORDER.forEach(tf => {
-    const btn = document.createElement("div");
-    btn.className = "tab" + (tf===currentTF?" active":"");
-    btn.id = "tab-"+tf;
-    btn.textContent = tf;
-    btn.onclick = () => switchTab(tf);
-    bar.appendChild(btn);
-  });
-}
+    // ── tabs ─────────────────────────────────────────────────────────────────────
+    function buildTabs() {
+      const bar = document.getElementById("tabBar");
+      bar.innerHTML = "";
+      TF_ORDER.forEach(tf => {
+        const btn = document.createElement("div");
+        btn.className = "tab" + (tf === currentTF ? " active" : "");
+        btn.id = "tab-" + tf;
+        btn.textContent = tf;
+        btn.onclick = () => switchTab(tf);
+        bar.appendChild(btn);
+      });
+    }
 
-function switchTab(tf) {
-  currentTF = tf;
-  document.querySelectorAll("#tableBody tr").forEach(r => r.classList.toggle("active", r.dataset.tf===tf));
-  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id==="tab-"+tf));
-  document.getElementById("chartPanel").style.display = "block";
-  loadChart(currentSymbol, tf);
-}
+    function switchTab(tf) {
+      currentTF = tf;
+      document.querySelectorAll("#tableBody tr").forEach(r => r.classList.toggle("active", r.dataset.tf === tf));
+      document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.id === "tab-" + tf));
+      document.getElementById("chartPanel").style.display = "block";
+      loadChart(currentSymbol, tf);
+    }
 
-// ── chart configurations ──────────────────────────────────────────────────────
-const CHART_OPTS = {
-  layout:     { background:{color:"#0f1319"}, textColor:"#c9d1e0" },
-  grid:       { vertLines:{color:"#1a2133"}, horzLines:{color:"#1a2133"} },
-  crosshair:  { mode: 1 },
-  rightPriceScale: { borderColor:"#1e2535" },
-  timeScale:  { borderColor:"#1e2535", timeVisible:true, secondsVisible:false },
-  handleScroll: true,
-  handleScale:  true,
-};
+    // ── chart configurations ──────────────────────────────────────────────────────
+    const CHART_OPTS = {
+      layout: { background: { color: "#0f1319" }, textColor: "#c9d1e0" },
+      grid: { vertLines: { color: "#1a2133" }, horzLines: { color: "#1a2133" } },
+      crosshair: { mode: 1 },
+      rightPriceScale: { borderColor: "#1e2535" },
+      timeScale: { borderColor: "#1e2535", timeVisible: true, secondsVisible: false },
+      handleScroll: true,
+      handleScale: true,
+    };
 
-function destroyCharts() {
-  if (priceChart) { priceChart.remove(); priceChart = null; }
-  if (macdChart)  { macdChart.remove();  macdChart  = null; }
-}
+    function destroyCharts() {
+      if (priceChart) { priceChart.remove(); priceChart = null; }
+      if (macdChart) { macdChart.remove(); macdChart = null; }
+    }
 
-async function loadChart(symbol, tf) {
-  document.getElementById("chartTitle").textContent = `${symbol} · ${tf}`;
-  document.getElementById("priceChartDiv").innerHTML = `<div class="chart-loading"><span class="spinner"></span>Loading chart…</div>`;
-  document.getElementById("macdChartDiv").innerHTML  = "";
-  destroyCharts();
+    async function loadChart(symbol, tf) {
+      document.getElementById("chartTitle").textContent = `${symbol} · ${tf}`;
+      document.getElementById("priceChartDiv").innerHTML = `<div class="chart-loading"><span class="spinner"></span>Loading chart…</div>`;
+      document.getElementById("macdChartDiv").innerHTML = "";
+      destroyCharts();
 
-  try {
-    const url = `/api/chart/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}`  + `?fast=${macdSettings.fast}&slow=${macdSettings.slow}&signal=${macdSettings.signal}`;
-const res = await fetch(url);
-    const data = await res.json();
-    if (data.error) { document.getElementById("priceChartDiv").innerHTML=`<div class="chart-loading">${data.error}</div>`; return; }
-    drawCharts(data);
-  } catch(e) {
-    document.getElementById("priceChartDiv").innerHTML = `<div class="chart-loading" style="color:var(--bear)">Error: ${e.message}</div>`;
-  }
-}
-
-function drawCharts(data) {
-  document.getElementById("priceChartDiv").innerHTML = "";
-  document.getElementById("macdChartDiv").innerHTML  = "";
-  document.getElementById('cv-dif').style.color = macdSettings.lineColors.dif;
-  document.getElementById('cv-dea').style.color = macdSettings.lineColors.dea;
-  destroyCharts();
-
-  // 1. Setup Price Chart (Top Panel)
-  priceChart = LightweightCharts.createChart(document.getElementById("priceChartDiv"), {
-    ...CHART_OPTS,
-    height: 380,
-    timeScale: { 
-      ...CHART_OPTS.timeScale, 
-      visible: false, // Hide timeline here to emulate TV layout look
-    } 
-  });
-
-  const candleSeries = priceChart.addCandlestickSeries({
-    upColor:"#26a65b", downColor:"#e53935",
-    borderUpColor:"#26a65b", borderDownColor:"#e53935",
-    wickUpColor:"#26a65b", wickDownColor:"#e53935",
-  });
-  candleSeries.setData(data.candles);
-
-  const ema24s  = priceChart.addLineSeries({ color:"#f0b429", lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
-  ema24s.setData(data.ema24);
-  const ema52s  = priceChart.addLineSeries({ color:"#a78bfa", lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
-  ema52s.setData(data.ema52);
-  const ema104s = priceChart.addLineSeries({ color:"#38bdf8", lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
-  ema104s.setData(data.ema104);
-
-  // 2. Setup MACD Chart (Bottom Panel)
-  macdChart = LightweightCharts.createChart(document.getElementById("macdChartDiv"), {
-    ...CHART_OPTS,
-    height: 180,
-  });
-
-  const lineColors = macdSettings.lineColors || { dif:"#00e676", dea:"#ff6b6b" };
-
-  const difSeries = macdChart.addLineSeries({ color: lineColors.dif, lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
-  difSeries.setData(data.dif);
-
-  const deaSeries = macdChart.addLineSeries({ color: lineColors.dea, lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
-  deaSeries.setData(data.dea);
-
-  const histSeries = macdChart.addHistogramSeries({ priceLineVisible:false, lastValueVisible:false });
-  const histData = data.hist.map(d => ({
-  time: d.time, value: d.value,
-  color: macdSettings.colors[d.zone] || "#455a7a"
-}));
-histSeries.setData(histData);
-  // ── FIX 1: Lock Y-Axis Widths ───────────────────────────────────────────────
-  priceChart.priceScale('right').applyOptions({ fixedWidth: 75 });
-  macdChart.priceScale('right').applyOptions({ fixedWidth: 75 });
-
-  // ── FIX 2: Instant Structural Alignment On Load ────────────────────────────
-  // Forces both charts to align their viewports immediately before any user action.
-  setTimeout(() => {
-    if (priceChart && macdChart) {
-      const priceRange = priceChart.timeScale().getVisibleLogicalRange();
-      if (priceRange) {
-        macdChart.timeScale().setVisibleLogicalRange(priceRange);
+      try {
+        const url = `/api/chart/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}` + `?fast=${macdSettings.fast}&slow=${macdSettings.slow}&signal=${macdSettings.signal}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.error) { document.getElementById("priceChartDiv").innerHTML = `<div class="chart-loading">${data.error}</div>`; return; }
+        drawCharts(data);
+      } catch (e) {
+        document.getElementById("priceChartDiv").innerHTML = `<div class="chart-loading" style="color:var(--bear)">Error: ${e.message}</div>`;
       }
     }
-  }, 50);
-  // ─────────────────────────────────────────────────────────────────────────────
 
-  // 3. Jitter-Free Logical Range Synchronization for Panning & Zooming
-  let isSyncing = false;
-  
-  priceChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
-    if (isSyncing || !range) return;
-    isSyncing = true;
-    macdChart.timeScale().setVisibleLogicalRange(range);
-    isSyncing = false;
-  });
+    function drawCharts(data) {
+      document.getElementById("priceChartDiv").innerHTML = "";
+      document.getElementById("macdChartDiv").innerHTML = "";
+      document.getElementById('cv-dif').style.color = macdSettings.lineColors.dif;
+      document.getElementById('cv-dea').style.color = macdSettings.lineColors.dea;
+      destroyCharts();
 
-  macdChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
-    if (isSyncing || !range) return;
-    isSyncing = true;
-    priceChart.timeScale().setVisibleLogicalRange(range);
-    isSyncing = false;
-  });
+      // 1. Setup Price Chart (Top Panel)
+      priceChart = LightweightCharts.createChart(document.getElementById("priceChartDiv"), {
+        ...CHART_OPTS,
+        height: 380,
+        timeScale: {
+          ...CHART_OPTS.timeScale,
+          visible: false, // Hide timeline here to emulate TV layout look
+        }
+      });
 
-  // 4. Track Double Crosshairs
-  function syncCrosshair(sourceChart, targetChart, targetSeries) {
-    sourceChart.subscribeCrosshairMove(param => {
-      if (!param.time) {
-        targetChart.clearCrosshairPosition();
-        return;
+      const candleSeries = priceChart.addCandlestickSeries({
+        upColor: "#26a65b", downColor: "#e53935",
+        borderUpColor: "#26a65b", borderDownColor: "#e53935",
+        wickUpColor: "#26a65b", wickDownColor: "#e53935",
+      });
+      candleSeries.setData(data.candles);
+
+      const ema24s = priceChart.addLineSeries({ color: "#f0b429", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+      ema24s.setData(data.ema24);
+      const ema52s = priceChart.addLineSeries({ color: "#a78bfa", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+      ema52s.setData(data.ema52);
+      const ema104s = priceChart.addLineSeries({ color: "#38bdf8", lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+      ema104s.setData(data.ema104);
+
+      // 2. Setup MACD Chart (Bottom Panel)
+      macdChart = LightweightCharts.createChart(document.getElementById("macdChartDiv"), {
+        ...CHART_OPTS,
+        height: 180,
+      });
+
+      const lineColors = macdSettings.lineColors || { dif: "#00e676", dea: "#ff6b6b" };
+
+      const difSeries = macdChart.addLineSeries({ color: lineColors.dif, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+      difSeries.setData(data.dif);
+
+      const deaSeries = macdChart.addLineSeries({ color: lineColors.dea, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+      deaSeries.setData(data.dea);
+
+      const histSeries = macdChart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+      const histData = data.hist.map(d => ({
+        time: d.time, value: d.value,
+        color: macdSettings.colors[d.zone] || "#455a7a"
+      }));
+      histSeries.setData(histData);
+      // ── FIX 1: Lock Y-Axis Widths ───────────────────────────────────────────────
+      priceChart.priceScale('right').applyOptions({ fixedWidth: 75 });
+      macdChart.priceScale('right').applyOptions({ fixedWidth: 75 });
+
+      // ── FIX 2: Instant Structural Alignment On Load ────────────────────────────
+      // Forces both charts to align their viewports immediately before any user action.
+      setTimeout(() => {
+        if (priceChart && macdChart) {
+          const priceRange = priceChart.timeScale().getVisibleLogicalRange();
+          if (priceRange) {
+            macdChart.timeScale().setVisibleLogicalRange(priceRange);
+          }
+        }
+      }, 50);
+      // ─────────────────────────────────────────────────────────────────────────────
+
+      // 3. Jitter-Free Logical Range Synchronization for Panning & Zooming
+      let isSyncing = false;
+
+      priceChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+        if (isSyncing || !range) return;
+        isSyncing = true;
+        macdChart.timeScale().setVisibleLogicalRange(range);
+        isSyncing = false;
+      });
+
+      macdChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+        if (isSyncing || !range) return;
+        isSyncing = true;
+        priceChart.timeScale().setVisibleLogicalRange(range);
+        isSyncing = false;
+      });
+
+      // 4. Track Double Crosshairs
+      function syncCrosshair(sourceChart, targetChart, targetSeries) {
+        sourceChart.subscribeCrosshairMove(param => {
+          if (!param.time) {
+            targetChart.clearCrosshairPosition();
+            return;
+          }
+
+          targetChart.setCrosshairPosition(0, param.time, targetSeries);
+
+          // Data Legend reads updates
+          const c = param.seriesData.get(candleSeries);
+          const e24 = param.seriesData.get(ema24s);
+          const e52 = param.seriesData.get(ema52s);
+          const e104 = param.seriesData.get(ema104s);
+          const dif = param.seriesData.get(difSeries);
+          const dea = param.seriesData.get(deaSeries);
+          const hist = param.seriesData.get(histSeries);
+
+          if (c) {
+            document.getElementById('cv-o').textContent = c.open.toFixed(2);
+            document.getElementById('cv-h').textContent = c.high.toFixed(2);
+            document.getElementById('cv-l').textContent = c.low.toFixed(2);
+            document.getElementById('cv-c').textContent = c.close.toFixed(2);
+          }
+          if (e24) document.getElementById('cv-e24').textContent = e24.value.toFixed(2);
+          if (e52) document.getElementById('cv-e52').textContent = e52.value.toFixed(2);
+          if (e104) document.getElementById('cv-e104').textContent = e104.value.toFixed(2);
+          if (dif) document.getElementById('cv-dif').textContent = dif.value.toFixed(4);
+          if (dea) document.getElementById('cv-dea').textContent = dea.value.toFixed(4);
+          if (hist) document.getElementById('cv-hist').textContent = hist.value.toFixed(4);
+        });
       }
-      
-      targetChart.setCrosshairPosition(0, param.time, targetSeries);
 
-      // Data Legend reads updates
-      const c    = param.seriesData.get(candleSeries);
-      const e24  = param.seriesData.get(ema24s);
-      const e52  = param.seriesData.get(ema52s);
-      const e104 = param.seriesData.get(ema104s);
-      const dif  = param.seriesData.get(difSeries);
-      const dea  = param.seriesData.get(deaSeries);
-      const hist = param.seriesData.get(histSeries);
+      syncCrosshair(priceChart, macdChart, difSeries);
+      syncCrosshair(macdChart, priceChart, candleSeries);
+    }
+    // ── main load ─────────────────────────────────────────────────────────────────
+    async function load() {
+      const sym = (document.getElementById("symbolInput").value.trim().toUpperCase()) || "BTC-USD";
+      currentSymbol = sym;
+      document.getElementById("status").innerHTML = `<span class="spinner"></span>Fetching ${sym}…`;
+      document.getElementById("status").style.display = "block";
+      document.getElementById("tableWrap").style.display = "none";
+      document.getElementById("chartSection").style.display = "none";
+      document.getElementById("overallCard").style.display = "none";
+      destroyCharts();
 
-      if (c) {
-        document.getElementById('cv-o').textContent = c.open.toFixed(2);
-        document.getElementById('cv-h').textContent = c.high.toFixed(2);
-        document.getElementById('cv-l').textContent = c.low.toFixed(2);
-        document.getElementById('cv-c').textContent = c.close.toFixed(2);
+      try {
+        const res = await fetch(`/api/summary/${encodeURIComponent(sym)}`);
+        const data = await res.json();
+        renderTable(data);
+      } catch (e) {
+        document.getElementById("status").innerHTML = `<span style="color:var(--bear)">Error: ${e.message}</span>`;
       }
-      if (e24)  document.getElementById('cv-e24').textContent  = e24.value.toFixed(2);
-      if (e52)  document.getElementById('cv-e52').textContent  = e52.value.toFixed(2);
-      if (e104) document.getElementById('cv-e104').textContent = e104.value.toFixed(2);
-      if (dif)  document.getElementById('cv-dif').textContent  = dif.value.toFixed(4);
-      if (dea)  document.getElementById('cv-dea').textContent  = dea.value.toFixed(4);
-      if (hist) document.getElementById('cv-hist').textContent = hist.value.toFixed(4);
-    });
-  }
+      resetCountdown();
+    }
 
-  syncCrosshair(priceChart, macdChart, difSeries);
-  syncCrosshair(macdChart, priceChart, candleSeries);
-}
-// ── main load ─────────────────────────────────────────────────────────────────
-async function load() {
-  const sym = (document.getElementById("symbolInput").value.trim().toUpperCase()) || "BTC-USD";
-  currentSymbol = sym;
-  document.getElementById("status").innerHTML = `<span class="spinner"></span>Fetching ${sym}…`;
-  document.getElementById("status").style.display    = "block";
-  document.getElementById("tableWrap").style.display = "none";
-  document.getElementById("chartSection").style.display = "none";
-  document.getElementById("overallCard").style.display  = "none";
-  destroyCharts();
+    function resetCountdown() {
+      clearInterval(timer);
+      countdownVal = 60;
+      document.getElementById("countdown").textContent = countdownVal;
+      timer = setInterval(() => {
+        countdownVal--;
+        document.getElementById("countdown").textContent = countdownVal;
+        if (countdownVal <= 0) load();
+      }, 1000);
+    }
 
-  try {
-    const res  = await fetch(`/api/summary/${encodeURIComponent(sym)}`);
-    const data = await res.json();
-    renderTable(data);
-  } catch(e) {
-    document.getElementById("status").innerHTML = `<span style="color:var(--bear)">Error: ${e.message}</span>`;
-  }
-  resetCountdown();
-}
+    document.getElementById("symbolInput").addEventListener("keydown", e => { if (e.key === "Enter") load(); });
+    let macdSettings = {
+      fast: 12, slow: 26, signal: 9,
+      lineColors: { dif: "#00e676", dea: "#ff6b6b" },
+      colors: { up_rising: "#00e676", up_falling: "#1a7a44", down_falling: "#ff1744", down_rising: "#7a1a1a" }
+    };
 
-function resetCountdown() {
-  clearInterval(timer);
-  countdownVal = 60;
-  document.getElementById("countdown").textContent = countdownVal;
-  timer = setInterval(() => {
-    countdownVal--;
-    document.getElementById("countdown").textContent = countdownVal;
-    if (countdownVal <= 0) load();
-  }, 1000);
-}
+    function toggleSettings() {
+      const p = document.getElementById("macdSettings");
+      p.style.display = p.style.display === "none" ? "block" : "none";
+    }
 
-document.getElementById("symbolInput").addEventListener("keydown", e => { if(e.key==="Enter") load(); });
-let macdSettings = { fast:12, slow:26, signal:9,
-  lineColors: { dif:"#00e676", dea:"#ff6b6b" },
-  colors: { up_rising:"#00e676", up_falling:"#1a7a44", down_falling:"#ff1744", down_rising:"#7a1a1a" } };
-
-function toggleSettings(){
-  const p = document.getElementById("macdSettings");
-  p.style.display = p.style.display==="none" ? "block" : "none";
-}
-
-function applySettings(){
-  macdSettings.lineColors.dif = document.getElementById("cDif").value;
-macdSettings.lineColors.dea = document.getElementById("cDea").value;
-  macdSettings.fast   = +document.getElementById("mFast").value;
-  macdSettings.slow   = +document.getElementById("mSlow").value;
-  macdSettings.signal = +document.getElementById("mSig").value;
-  macdSettings.colors.up_rising   = document.getElementById("cUpRise").value;
-  macdSettings.colors.up_falling  = document.getElementById("cUpFall").value;
-  macdSettings.colors.down_falling= document.getElementById("cDnFall").value;
-  macdSettings.colors.down_rising = document.getElementById("cDnRise").value;
-  loadChart(currentSymbol, currentTF); // redraw with new setting
-}
-load();
-</script>
+    function applySettings() {
+      macdSettings.lineColors.dif = document.getElementById("cDif").value;
+      macdSettings.lineColors.dea = document.getElementById("cDea").value;
+      macdSettings.fast = +document.getElementById("mFast").value;
+      macdSettings.slow = +document.getElementById("mSlow").value;
+      macdSettings.signal = +document.getElementById("mSig").value;
+      macdSettings.colors.up_rising = document.getElementById("cUpRise").value;
+      macdSettings.colors.up_falling = document.getElementById("cUpFall").value;
+      macdSettings.colors.down_falling = document.getElementById("cDnFall").value;
+      macdSettings.colors.down_rising = document.getElementById("cDnRise").value;
+      loadChart(currentSymbol, currentTF); // redraw with new setting
+    }
+    load();
+  </script>
 </body>
+
 </html>
