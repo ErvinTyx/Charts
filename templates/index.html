@@ -141,6 +141,26 @@
   <div id="chartPanel">
     <div class="chart-header">
       <div class="chart-title" id="chartTitle">—</div>
+            <button onclick="toggleSettings()" style="margin-left:auto">⚙ MACD Settings</button>
+            <div id="macdSettings" style="display:none;background:var(--surface);border:1px solid var(--border);
+        border-radius:6px;padding:12px;margin-bottom:12px;font-family:var(--mono);font-size:.78rem">
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+  <label>DIF Line <input id="cDif" type="color" value="#00e676"></label>
+  <label>DEA Line <input id="cDea" type="color" value="#ff6b6b"></label>
+</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <label>Fast <input id="mFast" type="number" value="12" style="width:50px"></label>
+          <label>Slow <input id="mSlow" type="number" value="26" style="width:50px"></label>
+          <label>Signal <input id="mSig" type="number" value="9" style="width:50px"></label>
+        </div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px">
+          <label>Up Rising <input id="cUpRise" type="color" value="#00e676"></label>
+          <label>Up Falling <input id="cUpFall" type="color" value="#1a7a44"></label>
+          <label>Down Falling <input id="cDnFall" type="color" value="#ff1744"></label>
+          <label>Down Rising <input id="cDnRise" type="color" value="#7a1a1a"></label>
+        </div>
+        <button onclick="applySettings()">Apply</button>
+      </div>
       <div class="legend">
         <div class="leg-item"><div class="leg-dot" style="background:var(--ema24)"></div>EMA 24</div>
         <div class="leg-item"><div class="leg-dot" style="background:var(--ema52)"></div>EMA 52</div>
@@ -291,7 +311,8 @@ async function loadChart(symbol, tf) {
   destroyCharts();
 
   try {
-    const res  = await fetch(`/api/chart/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}`);
+    const url = `/api/chart/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}`  + `?fast=${macdSettings.fast}&slow=${macdSettings.slow}&signal=${macdSettings.signal}`;
+const res = await fetch(url);
     const data = await res.json();
     if (data.error) { document.getElementById("priceChartDiv").innerHTML=`<div class="chart-loading">${data.error}</div>`; return; }
     drawCharts(data);
@@ -303,6 +324,8 @@ async function loadChart(symbol, tf) {
 function drawCharts(data) {
   document.getElementById("priceChartDiv").innerHTML = "";
   document.getElementById("macdChartDiv").innerHTML  = "";
+  document.getElementById('cv-dif').style.color = macdSettings.lineColors.dif;
+  document.getElementById('cv-dea').style.color = macdSettings.lineColors.dea;
   destroyCharts();
 
   // 1. Setup Price Chart (Top Panel)
@@ -335,15 +358,20 @@ function drawCharts(data) {
     height: 180,
   });
 
-  const difSeries = macdChart.addLineSeries({ color:"#00e676", lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
+  const lineColors = macdSettings.lineColors || { dif:"#00e676", dea:"#ff6b6b" };
+
+  const difSeries = macdChart.addLineSeries({ color: lineColors.dif, lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
   difSeries.setData(data.dif);
 
-  const deaSeries = macdChart.addLineSeries({ color:"#ff6b6b", lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
+  const deaSeries = macdChart.addLineSeries({ color: lineColors.dea, lineWidth:1.5, priceLineVisible:false, lastValueVisible:true });
   deaSeries.setData(data.dea);
 
   const histSeries = macdChart.addHistogramSeries({ priceLineVisible:false, lastValueVisible:false });
-  histSeries.setData(data.hist);
-
+  const histData = data.hist.map(d => ({
+  time: d.time, value: d.value,
+  color: macdSettings.colors[d.zone] || "#455a7a"
+}));
+histSeries.setData(histData);
   // ── FIX 1: Lock Y-Axis Widths ───────────────────────────────────────────────
   priceChart.priceScale('right').applyOptions({ fixedWidth: 75 });
   macdChart.priceScale('right').applyOptions({ fixedWidth: 75 });
@@ -447,7 +475,27 @@ function resetCountdown() {
 }
 
 document.getElementById("symbolInput").addEventListener("keydown", e => { if(e.key==="Enter") load(); });
+let macdSettings = { fast:12, slow:26, signal:9,
+  lineColors: { dif:"#00e676", dea:"#ff6b6b" },
+  colors: { up_rising:"#00e676", up_falling:"#1a7a44", down_falling:"#ff1744", down_rising:"#7a1a1a" } };
 
+function toggleSettings(){
+  const p = document.getElementById("macdSettings");
+  p.style.display = p.style.display==="none" ? "block" : "none";
+}
+
+function applySettings(){
+  macdSettings.lineColors.dif = document.getElementById("cDif").value;
+macdSettings.lineColors.dea = document.getElementById("cDea").value;
+  macdSettings.fast   = +document.getElementById("mFast").value;
+  macdSettings.slow   = +document.getElementById("mSlow").value;
+  macdSettings.signal = +document.getElementById("mSig").value;
+  macdSettings.colors.up_rising   = document.getElementById("cUpRise").value;
+  macdSettings.colors.up_falling  = document.getElementById("cUpFall").value;
+  macdSettings.colors.down_falling= document.getElementById("cDnFall").value;
+  macdSettings.colors.down_rising = document.getElementById("cDnRise").value;
+  loadChart(currentSymbol, currentTF); // redraw with new setting
+}
 load();
 </script>
 </body>
