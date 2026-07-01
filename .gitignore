@@ -2,6 +2,6 @@ bin/*
 lib/*
 *.log
 venv/*
-lib64/*
+lib64
 pycache/*
 *.cfg
