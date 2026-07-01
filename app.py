@@ -183,65 +183,66 @@ def _safe(v):
 
 @app.route("/api/chart/<symbol>/<tf>")
 def chart_data(symbol, tf):
+    from flask import request
     df = _fetch_df(symbol, tf)
     if df is None:
         return jsonify({"error": "no data"}), 404
 
     close = df["Close"]
 
-    # EMAs
+    # custom macd inputs: /api/chart/BTC-USD/1H?fast=12&slow=26&signal=9
+    m_fast = request.args.get("fast", MACD_FAST, type=int)
+    m_slow = request.args.get("slow", MACD_SLOW, type=int)
+    m_sig  = request.args.get("signal", MACD_SIG, type=int)
+
     ema24  = ta.ema(close, length=EMA_FAST)
     ema52  = ta.ema(close, length=EMA_MID)
     ema104 = ta.ema(close, length=EMA_SLOW)
 
-    # MACD
-    macd_df  = ta.macd(close, fast=MACD_FAST, slow=MACD_SLOW, signal=MACD_SIG)
-    dif_col  = macd_df.columns[0]   # MACD line  (DIF)
-    dea_col  = macd_df.columns[1]   # Signal line (DEA)
-    hist_col = macd_df.columns[2]   # Histogram
+    macd_df  = ta.macd(close, fast=m_fast, slow=m_slow, signal=m_sig)
+    dif_col  = macd_df.columns[0]
+    dea_col  = macd_df.columns[1]
+    hist_col = macd_df.columns[2]
 
     candles, e24, e52, e104, dif_s, dea_s, hist_s = [], [], [], [], [], [], []
+    prev_hist = None
 
     for i, (idx, row) in enumerate(df.iterrows()):
-        # timestamp: unix seconds (int)
         try:
             ts = int(idx.timestamp())
         except Exception:
             continue
 
-        o = _safe(row.get("Open"))
-        h = _safe(row.get("High"))
-        l = _safe(row.get("Low"))
-        c = _safe(row.get("Close"))
+        o = _safe(row.get("Open")); h = _safe(row.get("High"))
+        l = _safe(row.get("Low"));  c = _safe(row.get("Close"))
         if None in (o, h, l, c):
             continue
-
         candles.append({"time": ts, "open": o, "high": h, "low": l, "close": c})
 
-        v24  = _safe(ema24.iloc[i])
-        v52  = _safe(ema52.iloc[i])
-        v104 = _safe(ema104.iloc[i])
-        if v24  is not None: e24.append( {"time": ts, "value": v24})
-        if v52  is not None: e52.append( {"time": ts, "value": v52})
+        v24  = _safe(ema24.iloc[i]);  v52  = _safe(ema52.iloc[i]);  v104 = _safe(ema104.iloc[i])
+        if v24  is not None: e24.append({"time": ts, "value": v24})
+        if v52  is not None: e52.append({"time": ts, "value": v52})
         if v104 is not None: e104.append({"time": ts, "value": v104})
 
-        vdif  = _safe(macd_df[dif_col].iloc[i])
-        vdea  = _safe(macd_df[dea_col].iloc[i])
+        vdif = _safe(macd_df[dif_col].iloc[i])
+        vdea = _safe(macd_df[dea_col].iloc[i])
         vhist = _safe(macd_df[hist_col].iloc[i])
-        if vdif  is not None: dif_s.append( {"time": ts, "value": vdif})
-        if vdea  is not None: dea_s.append( {"time": ts, "value": vdea})
+        if vdif is not None: dif_s.append({"time": ts, "value": vdif})
+        if vdea is not None: dea_s.append({"time": ts, "value": vdea})
+
         if vhist is not None:
-            hist_s.append({"time": ts, "value": vhist,
-                           "color": "#26a65b" if vhist >= 0 else "#e53935"})
+            # 4-zone: label only, front-end picks color from settings
+            if vhist >= 0:
+                zone = "up_rising" if (prev_hist is None or vhist >= prev_hist) else "up_falling"
+            else:
+                zone = "down_falling" if (prev_hist is None or vhist <= prev_hist) else "down_rising"
+            hist_s.append({"time": ts, "value": vhist, "zone": zone})
+            prev_hist = vhist
 
     return jsonify({
-        "candles": candles,
-        "ema24":   e24,
-        "ema52":   e52,
-        "ema104":  e104,
-        "dif":     dif_s,
-        "dea":     dea_s,
-        "hist":    hist_s,
+        "candles": candles, "ema24": e24, "ema52": e52, "ema104": e104,
+        "dif": dif_s, "dea": dea_s, "hist": hist_s,
+        "macd_params": {"fast": m_fast, "slow": m_slow, "signal": m_sig},
     })
 
 if __name__ == "__main__":
